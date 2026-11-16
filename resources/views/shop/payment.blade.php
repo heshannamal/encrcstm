@@ -43,7 +43,7 @@
   @if((float)data_get($payment,'processing_fee',0)>0)<div class="ec-summary-line"><span>Processing fee</span><strong>${{ number_format((float)data_get($payment,'processing_fee',0),2) }}</strong></div>@endif
   @if((float)data_get($payment,'balance_invoice',0)>0 && (float)data_get($payment,'balance_invoice',0)!==$due)<div class="ec-summary-line"><span>Balance invoice</span><strong>${{ number_format((float)data_get($payment,'balance_invoice',0),2) }}</strong></div>@endif
   <div class="ec-summary-line ec-summary-total"><strong>Total to Pay</strong><strong class="ec-price">${{ number_format($due,2) }}</strong></div>
-  <p class="ec-summary-note">The final amount, tax and single shipping charge above are returned by Encore. No delivery method selection is required.</p>
+  <p class="ec-summary-note">The final amount, tax and single shipping charge above are returned by Encore.</p>
   <a href="{{ route('shop.checkout') }}" class="ec-outline-action">← Edit Billing & Shipping</a>
  </aside>
 </div>
