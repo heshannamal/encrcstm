@@ -55,110 +55,90 @@ final class ShopCheckoutController extends Controller
         if ($redirect = $this->requireAuth()) {
             return $redirect;
         }
-
-        // The cart page uses this same temp ID and get_cart_items endpoint.
-        // Do not require an additional guest-cart merge or per-item lookup to
-        // display the checkout form.
-        try {
-            $checkoutItems = app(ShopCartController::class)->items();
-        } catch (Throwable $exception) {
-            Log::warning('Checkout cart API retrieval failed', [
-                'exception' => get_class($exception),
-                'message' => $exception->getMessage(),
-            ]);
-            return redirect()->route('shop.cart')->with(
-                'error',
-                'Unable to retrieve your cart from Encore. Please try opening your cart again.'
-            );
+        $merged = $this->merge->claimGuestCart();
+        if (!($merged['success'] ?? false)) {
+            return redirect()->route('shop.cart')->with('error', implode(' ', $merged['warnings'] ?? ['Unable to merge your cart.']));
         }
-
-        if (!$checkoutItems) {
-            return redirect()->route('shop.cart')->with(
-                'error',
-                'Your cart is empty. Add a product before proceeding to checkout.'
-            );
-        }
-
-        $checkoutSubtotal = round((float) collect($checkoutItems)->sum('line_total'), 2);
-        $cartIds = collect($checkoutItems)
-            ->pluck('cart_id')->map(fn ($id) => (int) $id)
-            ->filter(fn ($id) => $id > 0)->unique()->values()->all();
-
         try {
+            $ids = $this->ownedCartIds();
+            if (!$ids) {
+                return redirect()->route('shop.cart')->with('error', 'Your cart is empty.');
+            }
             $countriesResponse = $this->profile->countries();
-            if (!($countriesResponse['success'] ?? false)) {
-                throw new \RuntimeException($countriesResponse['message'] ?? 'Encore countries service returned an error.');
-            }
-            $countries = data_get($countriesResponse, 'data.data')
-                ?? data_get($countriesResponse, 'data.countries')
-                ?? data_get($countriesResponse, 'countries')
-                ?? data_get($countriesResponse, 'data', []);
-            if (!is_array($countries)) {
-                throw new \RuntimeException('Encore returned an invalid country list.');
-            }
-        } catch (Throwable $exception) {
-            Log::warning('Checkout country list API failed', [
-                'exception' => get_class($exception),
-                'message' => $exception->getMessage(),
-            ]);
-            return redirect()->route('shop.cart')->with(
-                'error',
-                'Checkout cannot load the country list from Encore right now. Please try again.'
-            );
-        }
-
-        try {
             $customerResponse = $this->profile->customerDetails();
-            $customer = is_array($customerResponse['data'] ?? null)
-                ? $customerResponse['data'] : [];
-        } catch (Throwable $exception) {
-            Log::notice('Checkout customer detail API unavailable', [
-                'exception' => get_class($exception),
-                'message' => $exception->getMessage(),
+            $customer = is_array($customerResponse['data'] ?? null) ? $customerResponse['data'] : [];
+            $customer['email'] = data_get($customer, 'email', data_get($customer, 'user_detail.email', data_get(session('encore_user'), 'email', '')));
+            $customer['f_name'] = data_get($customer, 'first_name', data_get($customer, 'f_name', ''));
+            $customer['l_name'] = data_get($customer, 'last_name', data_get($customer, 'l_name', ''));
+            $billing = array_merge([
+                'first_name' => data_get($customer, 'first_name', ''),
+                'last_name' => data_get($customer, 'last_name', ''),
+                'email' => data_get($customer, 'email', ''),
+                'phone' => data_get($customer, 'phone_number', ''),
+                'address' => data_get($customer, 'address', ''),
+                'street' => data_get($customer, 'street', ''),
+                'city' => data_get($customer, 'city', ''),
+                'state' => data_get($customer, 'state', ''),
+                'postal_code' => data_get($customer, 'postal_code', ''),
+                'country_id' => data_get($customer, 'country_id', ''),
+            ], session('encore_checkout_billing', []));
+            if (!filled($billing['country_id'] ?? null) && filled(data_get($customer, 'country'))) {
+                $matchedCountry = collect($countriesResponse['data'] ?? [])->first(fn ($row) =>
+                    mb_strtolower((string) data_get($row, 'name', data_get($row, 'country_name', ''))) === mb_strtolower((string) data_get($customer, 'country'))
+                );
+                $billing['country_id'] = data_get($matchedCountry, 'id', '');
+            }
+            $checkoutItems = [];
+            $products = app(\App\Services\EncoreProductService::class);
+            $cartResponse = $this->cart->items((string) session('encore_cart_temp_id', ''));
+            $ownedIds = array_fill_keys($ids, true);
+            $rawItems = collect(($cartResponse['success'] ?? false) ? ($cartResponse['cart_items'] ?? []) : [])
+                ->filter('is_array')
+                ->filter(fn ($row) => isset($ownedIds[(int) data_get($row, 'cart_id', 0)]))
+                ->keyBy(fn ($row) => (int) data_get($row, 'cart_id', 0));
+
+            foreach ($ids as $cartId) {
+                if (!$rawItems->has($cartId)) {
+                    $detail = $this->cart->getById($cartId);
+                    if (!($detail['success'] ?? false)) {
+                        throw new \RuntimeException('Unable to retrieve an authenticated cart item.');
+                    }
+                    $raw = data_get($detail, 'data.cart_item')
+                        ?? data_get($detail, 'data.cart')
+                        ?? data_get($detail, 'cart_item')
+                        ?? data_get($detail, 'data');
+                    if (is_array($raw) && !array_is_list($raw)) {
+                        $raw['cart_id'] = $cartId;
+                        $rawItems->put($cartId, $raw);
+                    }
+                }
+            }
+
+            if ($rawItems->count() !== count($ids)) {
+                throw new \RuntimeException('Some authenticated cart items could not be loaded.');
+            }
+
+            $checkoutItems = $rawItems->map(fn ($row) => $products->normalizeCartItem($row))->values()->all();
+            $checkoutSubtotal = (float) collect($checkoutItems)->sum('line_total');
+            if ($checkoutSubtotal <= 0 || collect($checkoutItems)->contains(fn ($row) =>
+                (int) ($row['cart_id'] ?? 0) < 1 || (float) ($row['price'] ?? 0) <= 0
+            )) {
+                throw new \RuntimeException('Checkout subtotal cannot be verified from the cart API.');
+            }
+
+            return view('shop.checkout', [
+                'countries' => $countriesResponse['data'] ?? [],
+                'customer' => $customer,
+                'billing' => $billing,
+                'checkoutItems' => $checkoutItems,
+                'checkoutSubtotal' => $checkoutSubtotal,
             ]);
-            $customer = [];
+        } catch (Throwable $exception) {
+            Log::warning('Checkout cart summary unavailable', [
+                'error' => $exception->getMessage(),
+            ]);
+            return redirect()->route('shop.cart')->with('error', 'Could not verify your cart items and subtotal. Please refresh the cart and try again.');
         }
-
-        $user = session('encore_user', []);
-        $customer['email'] = data_get($customer, 'email')
-            ?: data_get($customer, 'user_detail.email')
-            ?: data_get($user, 'email', '');
-        $customer['f_name'] = data_get($customer, 'first_name')
-            ?: data_get($customer, 'f_name')
-            ?: data_get($user, 'f_name', '');
-        $customer['l_name'] = data_get($customer, 'last_name')
-            ?: data_get($customer, 'l_name')
-            ?: data_get($user, 'l_name', '');
-
-        $billing = array_merge([
-            'first_name' => data_get($customer, 'first_name', data_get($customer, 'f_name', '')),
-            'last_name' => data_get($customer, 'last_name', data_get($customer, 'l_name', '')),
-            'email' => data_get($customer, 'email', ''),
-            'phone' => data_get($customer, 'phone_number', ''),
-            'address' => data_get($customer, 'address', ''),
-            'street' => data_get($customer, 'street', ''),
-            'city' => data_get($customer, 'city', ''),
-            'state' => data_get($customer, 'state', ''),
-            'postal_code' => data_get($customer, 'postal_code', ''),
-            'country_id' => data_get($customer, 'country_id', ''),
-        ], (array) session('encore_checkout_billing', []));
-
-        if (!filled($billing['country_id'] ?? null) && filled(data_get($customer, 'country'))) {
-            $matchedCountry = collect($countries)->first(fn ($row) =>
-                mb_strtolower((string) data_get($row, 'name', data_get($row, 'country_name', '')))
-                === mb_strtolower((string) data_get($customer, 'country'))
-            );
-            $billing['country_id'] = data_get($matchedCountry, 'id', '');
-        }
-
-        return view('shop.checkout', [
-            'countries' => $countries,
-            'customer' => $customer,
-            'billing' => $billing,
-            'checkoutItems' => $checkoutItems,
-            'cartIds' => $cartIds,
-            'checkoutSubtotal' => $checkoutSubtotal,
-        ]);
     }
 
     public function saveBilling(Request $request)
@@ -327,13 +307,6 @@ final class ShopCheckoutController extends Controller
 
             $request->session()->forget(['encore_checkout_billing', 'encore_billing_saved', 'encore_temp_billing_detail_id', 'encore_cart_merge_pending']);
             $request->session()->put('encore_cart_temp_id', (string) Str::uuid());
-            $confirmedOrder = is_array($orderResponse['data'] ?? null) ? $orderResponse['data'] : [];
-            $request->session()->put('encore_order_confirmation', [
-                'id' => data_get($confirmedOrder, 'order_id', data_get($confirmedOrder, 'id')),
-                'number' => data_get($confirmedOrder, 'order_number', data_get($confirmedOrder, 'reference')),
-                'total' => data_get($confirmedOrder, 'amount_to_pay', data_get($confirmedOrder, 'invoice_total')),
-                'email' => data_get(session('encore_user'), 'email', ''),
-            ]);
             $request->session()->put('encore_order_success', true);
             return redirect()->route('shop.success');
         } catch (Throwable $exception) {
@@ -347,8 +320,6 @@ final class ShopCheckoutController extends Controller
     public function success(Request $request)
     {
         abort_unless($request->session()->pull('encore_order_success', false), 404);
-        return view('shop.success', [
-            'confirmation' => $request->session()->pull('encore_order_confirmation', []),
-        ]);
+        return view('shop.success');
     }
 }

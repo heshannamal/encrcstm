@@ -37,3 +37,4 @@ Route::post('/checkout/billing', [ShopCheckoutController::class, 'saveBilling'])
 Route::get('/checkout/payment', [ShopCheckoutController::class, 'paymentPage'])->name('shop.payment');
 Route::post('/checkout/payment', [ShopCheckoutController::class, 'placeOrder'])->middleware('throttle:3,1')->name('shop.payment.submit');
 Route::get('/checkout/success', [ShopCheckoutController::class, 'success'])->name('shop.success');
+
