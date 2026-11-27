@@ -28,7 +28,11 @@ final class EncoreProductService
             $query['search'] = $filters['search'];
         }
 
-        $key = 'encore:products:v1:'.sha1(json_encode($query));
+        $key = 'encore:products:channel:v2:'.sha1(json_encode([
+            'sales_channel_id' => config('services.encore.sales_channel_id', 1),
+            'inventory_type_id' => config('services.encore.inventory_type_id', 2),
+            'query' => $query,
+        ]));
 
         return Cache::remember($key, (int) config('services.encore.cache_seconds', 300), function () use ($query): array {
             if (!filled(config('services.encore.api_key')) || !filled(config('services.encore.api_token'))) {

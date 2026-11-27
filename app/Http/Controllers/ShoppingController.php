@@ -44,7 +44,7 @@ final class ShoppingController extends Controller
         ];
 
         try {
-            $sportGroups = $catalog->groups((int) $filters['selectedSport'], [
+            $sportGroups = $catalog->salesChannelGroups((int) $filters['selectedSport'], [
                 'category' => $filters['selectedCategory'],
                 'gender' => $filters['selectedGender'],
                 'style' => $filters['selectedStyle'],
@@ -84,7 +84,7 @@ final class ShoppingController extends Controller
 
             $grouped = $items->groupBy('category');
         } catch (Throwable $exception) {
-            Log::error('Shop catalog failed while using sport catalog service', [
+            Log::error('Shop catalog failed while using sales channel service', [
                 'exception' => get_class($exception),
                 'message' => $exception->getMessage(),
                 'file' => $exception->getFile(),

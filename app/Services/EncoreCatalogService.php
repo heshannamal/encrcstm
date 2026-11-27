@@ -35,11 +35,27 @@ final class EncoreCatalogService
      */
     public function groups(int $sportId, array $filters = []): array
     {
+        return $this->groupProducts(
+            $this->products->visibleCatalogProducts($sportId, $filters),
+            $sportId,
+            $filters
+        );
+    }
+
+    public function salesChannelGroups(int $sportId, array $filters = []): array
+    {
+        return $this->groupProducts(
+            $this->products->products($sportId, $filters),
+            $sportId,
+            $filters
+        );
+    }
+
+    private function groupProducts(array $products, int $sportId, array $filters): array
+    {
         $groups = [];
 
-        // IMPORTANT: Do not call products() here. That returns general
-        // sales-channel products rather than the public catalog.
-        foreach ($this->products->visibleCatalogProducts($sportId, $filters) as $raw) {
+        foreach ($products as $raw) {
             $productId = data_get($raw, 'id') ?? data_get($raw, 'sub_product_id');
             if (!is_numeric($productId) || (int) $productId < 1) {
                 continue;
