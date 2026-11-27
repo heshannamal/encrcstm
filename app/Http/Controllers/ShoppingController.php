@@ -99,7 +99,7 @@ final class ShoppingController extends Controller
 
     public function product(int $id)
     {
-        $response = $this->products->product($id);
+        $response = $this->products->product($id, salesChannel: true);
         abort_unless(($response['success'] ?? false) && is_array($response['data'] ?? null), 404, 'Product not found.');
 
         $product = $this->products->normalizeProduct($response['data']);

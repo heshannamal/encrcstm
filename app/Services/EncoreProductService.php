@@ -484,14 +484,16 @@ final class EncoreProductService
     }
 
 
-    public function product(int $id): array
+    public function product(int $id, bool $salesChannel = false): array
     {
         $response = $this->api->get('v1/products/'.$id);
         $detail = ($response['success'] ?? false) ? $this->asArray($response['data'] ?? []) : [];
 
         if (!$detail || !$this->hasCustomDisplayFields($detail)) {
             try {
-                $catalogue = $this->visibleCatalogProducts(18, ['category' => 5]);
+                $catalogue = $salesChannel
+                    ? $this->products(18, ['category' => 5])
+                    : $this->visibleCatalogProducts(18, ['category' => 5]);
                 $displayProduct = collect($catalogue)->first(function ($item) use ($id): bool {
                     return (int) $this->first($this->asArray($item), [
                         'id', 'sub_product_id', 'product_id',
@@ -504,7 +506,7 @@ final class EncoreProductService
                         : $this->asArray($displayProduct);
                 }
             } catch (Throwable $exception) {
-                Log::warning('Unable to enrich Encore product detail with catalog fields', [
+                Log::warning('Unable to enrich Encore product detail with source-specific fields', [
                     'product_id' => $id,
                     'error' => $exception->getMessage(),
                 ]);
