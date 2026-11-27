@@ -89,18 +89,184 @@ final class EncoreProductService
         });
     }
 
-    private function request(string $endpoint, array $query): ?Response
+    /**
+     * Storefront-only catalog products. This endpoint is intentionally separate
+     * from products(): never fall back to /get_products or /products because those
+     * endpoints can include products hidden from the public catalog.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function visibleCatalogProducts(int $sportId, array $filters = []): array
+    {
+        $query = [
+            'selectedCategory' => (int) ($filters['category'] ?? 5),
+            'selectedGender' => (string) ($filters['gender'] ?? 'All'),
+            'selectedSport' => $sportId,
+            'selectedStyle' => (int) ($filters['style'] ?? 0),
+        ];
+
+        if (filled($filters['search'] ?? null)) {
+            $query['search'] = trim((string) $filters['search']);
+        }
+
+        // Catalog results are independent of sales channel and inventory type.
+        $cacheKey = 'encore:catalog:visible:v4:strict-sport:'.sha1(json_encode($query));
+
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        if (!filled(config('services.encore.api_key')) || !filled(config('services.encore.api_token'))) {
+            Log::warning('Encore catalog API credentials are not configured');
+            return [];
+        }
+
+        $perPage = 100;
+        $maxPages = max(1, (int) config('services.encore.catalog_max_pages', 100));
+        $products = [];
+        $completed = false;
+
+        for ($page = 1; $page <= $maxPages; $page++) {
+            $response = $this->request('v1/get_catalog_products', array_merge($query, [
+                'page' => $page,
+                'per_page' => $perPage,
+            ]), false);
+
+            if (!$response instanceof Response || !$response->successful()) {
+                Log::warning('Encore catalog request failed', [
+                    'page' => $page,
+                    'status' => $response instanceof Response ? $response->status() : null,
+                ]);
+                return [];
+            }
+
+            $decoded = $response->json();
+            if (!is_array($decoded) || ($decoded['success'] ?? true) === false) {
+                Log::warning('Encore catalog API returned an invalid response', ['page' => $page]);
+                return [];
+            }
+
+            $rows = $this->items($decoded);
+            foreach ($rows as $row) {
+                if ($this->isPublicCatalogProduct($row)
+                    && $this->matchesCatalogFilters($row, $query)) {
+                    $products[] = $row;
+                }
+            }
+
+            // Laravel paginator: { data: { data: [...], current_page, last_page } }
+            $lastPage = data_get($decoded, 'data.last_page');
+            if (is_numeric($lastPage)) {
+                if ($page >= (int) $lastPage) {
+                    $completed = true;
+                    break;
+                }
+                continue;
+            }
+
+            // Non-paginated response, or a simple paginated response with no
+            // metadata. A short page indicates there are no further records.
+            if (count($rows) < $perPage) {
+                $completed = true;
+                break;
+            }
+        }
+
+        if (!$completed) {
+            Log::warning('Encore catalog reached its pagination safety limit', [
+                'max_pages' => $maxPages,
+            ]);
+            return [];
+        }
+
+        // Cache only complete, successful results, including a genuinely empty catalog.
+        Cache::put($cacheKey, $products, now()->addSeconds(
+            max(1, (int) config('services.encore.cache_seconds', 300))
+        ));
+
+        return $products;
+    }
+
+    /**
+     * Existing public method retained for callers expecting normalized cards.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function catalog_products(int $sportId, array $filters = []): array
+    {
+        return array_map(
+            fn (array $item): array => $this->catalogCard($item),
+            $this->visibleCatalogProducts($sportId, $filters)
+        );
+    }
+
+    private function isPublicCatalogProduct(array $item): bool
+    {
+        // The API must enforce active=1 and show_in_catalog=1. Reject explicit
+        // negative flags here as a secondary safeguard; never use general API
+        // products as a fallback when visibility fields are missing.
+        return (int) ($item['active'] ?? 0) === 1
+            && (int) ($item['show_in_catalog'] ?? 0) === 1;
+    }
+
+    private function matchesCatalogFilters(array $item, array $filters): bool
+    {
+        if (!$this->matchesSport($item, (int) $filters['selectedSport'])
+            || !$this->matchesStyle($item, (int) $filters['selectedStyle'])
+            || !$this->matchesGender($item, (string) $filters['selectedGender'])) {
+            return false;
+        }
+
+        // The provider's original get_catalog_products endpoint has no filters.
+        // This ensures main-category filtering still works with that version.
+        $categoryId = (int) $filters['selectedCategory'];
+        if ($categoryId !== 5 && $categoryId !== 0) {
+            $ids = $this->relatedIds($item, [
+                'product_details.product_main_categories',
+                'productDetails.productMainCategories',
+            ], [
+                'main_category_id', 'mainCategory.id', 'main_category.id', 'id',
+            ]);
+            if ($ids && !in_array($categoryId, $ids, true)) {
+                return false;
+            }
+        }
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $candidates = [
+                data_get($item, 'sub_product_no'),
+                data_get($item, 'show_in_catalog_name'),
+                data_get($item, 'product_name'),
+                data_get($item, 'product_details.gender'),
+                data_get($item, 'productDetails.gender'),
+                data_get($item, 'display_product_name'),
+            ];
+            foreach ($candidates as $candidate) {
+                if (is_scalar($candidate) && stripos((string) $candidate, $search) !== false) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        return true;
+    }
+
+    private function request(string $endpoint, array $query, bool $includeInventoryHeaders = true): ?Response
     {
         try {
             return Http::acceptJson()
                 ->asJson()
-                ->withHeaders([
+                ->withHeaders(array_merge([
                     'X-Requested-With' => 'XMLHttpRequest',
                     'API-Key' => (string) config('services.encore.api_key'),
                     'API-Token' => (string) config('services.encore.api_token'),
+                ], $includeInventoryHeaders ? [
                     'Sales-Channel-Id' => (string) config('services.encore.sales_channel_id', 1),
                     'Inventory-Type-Id' => (string) config('services.encore.inventory_type_id', 2),
-                ])
+                ] : []))
                 ->connectTimeout(min(10, (int) config('services.encore.timeout', 15)))
                 ->timeout((int) config('services.encore.timeout', 15))
                 ->get(rtrim((string) config('services.encore.base_url'), '/').'/'.$endpoint, $query);
@@ -128,38 +294,22 @@ final class EncoreProductService
 
     private function matchesSport(array $item, int $sportId): bool
     {
+        // Sport 18 represents the all-sports catalog selection.
         if ($sportId === 18) {
             return true;
         }
 
-        $sports = data_get($item, 'product_details.product_sport')
-            ?? data_get($item, 'productDetails.productSport')
-            ?? data_get($item, 'product_details.product_sports')
-            ?? data_get($item, 'productDetails.productSports')
-            ?? [];
+        // The API must return sport relationships via
+        // productDetails.productSport.sport (or the snake_case equivalent).
+        // Missing relationships are NOT a match for an individual sport.
+        $ids = $this->relatedIds($item, [
+            'product_details.product_sport',
+            'productDetails.productSport',
+            'product_details.product_sports',
+            'productDetails.productSports',
+        ], ['sport_id', 'sport.id', 'id']);
 
-        if (!is_array($sports) || $sports === []) {
-            return true;
-        }
-
-        if (!array_is_list($sports)) {
-            $sports = [$sports];
-        }
-
-        $ids = [];
-
-        foreach ($sports as $sport) {
-            if (is_numeric($sport)) {
-                $ids[] = (int) $sport;
-            } elseif (is_array($sport)) {
-                $id = data_get($sport, 'sport_id') ?? data_get($sport, 'sport.id') ?? data_get($sport, 'id');
-                if (is_numeric($id)) {
-                    $ids[] = (int) $id;
-                }
-            }
-        }
-
-        return $ids === [] || in_array($sportId, $ids, true) || in_array(18, $ids, true);
+        return in_array($sportId, $ids, true) || in_array(18, $ids, true);
     }
 
     private function matchesStyle(array $item, int $styleId): bool
@@ -247,6 +397,9 @@ final class EncoreProductService
             'product_details.default_price',
         ]);
 
+        // The provider often returns mockup_img = null while mockup_img_1,
+        // mockup_img_2, etc. contain the actual uploaded files.
+        // Prefer sub-product images; use parent product images only as fallback.
         $image = $this->first($item, [
             'display_main_image',
             'product_display_detail.product_main_image',
@@ -254,7 +407,20 @@ final class EncoreProductService
             'display_image',
             'catalog_image',
             'mockup_img',
+            'mockup_img_1',
+            'mockup_img_2',
+            'mockup_img_3',
+            'mockup_img_4',
             'product_details.mockup_img',
+            'product_details.mockup_img_1',
+            'product_details.mockup_img_2',
+            'product_details.mockup_img_3',
+            'product_details.mockup_img_4',
+            'productDetails.mockup_img',
+            'productDetails.mockup_img_1',
+            'productDetails.mockup_img_2',
+            'productDetails.mockup_img_3',
+            'productDetails.mockup_img_4',
             'image_url',
             'image',
             'product_image',
@@ -266,23 +432,16 @@ final class EncoreProductService
         ]);
 
         if (is_array($image)) {
-            $image = $image['url'] ?? $image['path'] ?? $image['image'] ?? null;
+            $image = $this->first($image, ['url', 'path', 'image', 'image_url']);
         }
 
-        if (!is_string($image) || $image === '') {
-            $image = null;
-        } elseif (!preg_match('~^(https?:)?//~i', $image)) {
-            $path = ltrim(str_replace('\\', '/', $image), '/');
-            $base = rtrim((string) config('services.encore.asset_url'), '/');
-
-            if (str_ends_with(strtolower($base), '/assets') && str_starts_with(strtolower($path), 'assets/')) {
-                $path = substr($path, 7);
-            }
-
-            $image = $base.'/'.implode('/', array_map(
-                fn (string $segment): string => rawurlencode(rawurldecode($segment)),
-                explode('/', $path)
-            ));
+        if (!is_string($image) || trim($image) === '') {
+            $image = asset('images/product-placeholder.svg');
+        } else {
+            // Same image URL rules as normalizeProduct() and EncoreApiClient:
+            // preserve absolute URLs, remove a duplicated assets/ prefix,
+            // and URL-encode spaces in paths such as /Product Master/...
+            $image = $this->api->asset(trim($image));
         }
 
         $url = null;
@@ -328,7 +487,7 @@ final class EncoreProductService
 
         if (!$detail || !$this->hasCustomDisplayFields($detail)) {
             try {
-                $catalogue = $this->products(18, ['category' => 5]);
+                $catalogue = $this->visibleCatalogProducts(18, ['category' => 5]);
                 $displayProduct = collect($catalogue)->first(function ($item) use ($id): bool {
                     return (int) $this->first($this->asArray($item), [
                         'id', 'sub_product_id', 'product_id',

@@ -7,27 +7,47 @@ namespace App\Services;
 final class EncoreCatalogService
 {
     private const STYLES = [
-        20 => 'Game Uniforms', 8 => 'Shorts & Skirts', 11 => 'Tops',
-        9 => 'Socks', 2 => 'Pants & Sweats', 7 => 'Hoodies & Fleece',
-        1 => 'Bags', 17 => 'Hats', 5 => 'Outerwear',
-        3 => 'Underwear & Bras', 23 => 'Compression Bottoms',
-        22 => 'Compression Tops', 21 => 'Compression & Leggings',
+        20 => 'Game Uniforms',
+        8 => 'Shorts & Skirts',
+        11 => 'Tops',
+        9 => 'Socks',
+        2 => 'Pants & Sweats',
+        7 => 'Hoodies & Fleece',
+        1 => 'Bags',
+        17 => 'Hats',
+        5 => 'Outerwear',
+        3 => 'Underwear & Bras',
+        23 => 'Compression Bottoms',
+        22 => 'Compression Tops',
+        21 => 'Compression & Leggings',
     ];
 
-    public function __construct(private readonly EncoreProductService $products) {}
+    public function __construct(private readonly EncoreProductService $products)
+    {
+    }
 
-    /** @return array<int, array{cat:string,items:array}> */
+    /**
+     * Only catalog-visible products are used on /catalog and /sports/{sport}.
+     * Sport filtering is performed by the catalog API; this service groups the
+     * resulting products for the existing frontend views.
+     *
+     * @return array<int, array{cat:string,items:array<int,array<string,mixed>>}>
+     */
     public function groups(int $sportId, array $filters = []): array
     {
         $groups = [];
-        foreach ($this->products->products($sportId, $filters) as $raw) {
-            $raw['_sport_id'] = $sportId;
-            $card = $this->products->card($raw);
 
-            $id = data_get($raw, 'id') ?? data_get($raw, 'sub_product_id');
-            if (!is_numeric($id) || (int) $id < 1) {
+        // IMPORTANT: Do not call products() here. That returns general
+        // sales-channel products rather than the public catalog.
+        foreach ($this->products->visibleCatalogProducts($sportId, $filters) as $raw) {
+            $productId = data_get($raw, 'id') ?? data_get($raw, 'sub_product_id');
+            if (!is_numeric($productId) || (int) $productId < 1) {
                 continue;
             }
+            $productId = (int) $productId;
+
+            $raw['_sport_id'] = $sportId;
+            $card = $this->products->card($raw);
 
             $relations = data_get($raw, 'product_details.product_categories')
                 ?? data_get($raw, 'productDetails.productCategories')
@@ -45,21 +65,22 @@ final class EncoreCatalogService
                     continue;
                 }
 
-                $id = data_get($relation, 'product_category_id')
+                // Do not overwrite $productId with the category ID.
+                $categoryId = data_get($relation, 'product_category_id')
                     ?? data_get($relation, 'categories.id')
                     ?? data_get($relation, 'category.id')
                     ?? data_get($relation, 'id');
 
-                $name = data_get($relation, 'category_name')
+                $categoryName = data_get($relation, 'category_name')
                     ?? data_get($relation, 'product_category_name')
                     ?? data_get($relation, 'categories.product_category_name')
                     ?? data_get($relation, 'categories.name')
                     ?? data_get($relation, 'category.name')
                     ?? data_get($relation, 'name');
 
-                if ($id !== null || filled($name)) {
-                    $relatedId = $id;
-                    $relatedCategory = $name;
+                if ($categoryId !== null || filled($categoryName)) {
+                    $relatedId = $categoryId;
+                    $relatedCategory = $categoryName;
                     break;
                 }
             }
@@ -79,36 +100,49 @@ final class EncoreCatalogService
                 ?? (self::STYLES[(int) $styleId] ?? 'Other Products');
 
             $category = trim((string) $category);
-            if ($category === '') $category = 'Other Products';
+            if ($category === '') {
+                $category = 'Other Products';
+            }
 
             $groups[$category][] = [
-                'id' => (int) (data_get($raw, 'id') ?? data_get($raw, 'sub_product_id')),
+                'id' => $productId,
                 'price' => $card['price'] === null ? 0.0 : (float) $card['price'],
                 'n' => $card['name'],
-                'p' => $card['price'] === null ? '' : config('services.encore.currency_symbol').$card['price'],
-                'img' => $card['image'],
+                'p' => $card['price'] === null ? '' : (string) config('services.encore.currency_symbol', '$').$card['price'],
+                'img' => $card['image'] ?: asset('images/product-placeholder.svg'),
                 'colors' => $this->productColors($raw),
                 'sublimatable' => $this->isSublimatable($raw),
-                'u' => route('shop.product', ['id' => (int) $id]),
+                'u' => rtrim((string) config('services.encore.product_detail_url'), '/')
+                    . '/' . $productId
+                    . '?' . http_build_query([
+                        'type' => 'sub_product',
+                        'selectedGender' => $filters['gender'] ?? 'All',
+                        'selectedCategory' => $filters['category'] ?? 5,
+                        'selectedSport' => $sportId,
+                        'selectedStyle' => $filters['style'] ?? 0,
+                    ]),
             ];
         }
 
-        // Preserve stable, meaningful grouping order.
+        // Keep the familiar catalog grouping order.
         $result = [];
         $seen = [];
+
         foreach (self::STYLES as $name) {
             foreach ($groups as $category => $items) {
                 if (strcasecmp($category, $name) === 0 && !isset($seen[$category])) {
-                    $result[] = ['cat'=>$category,'items'=>$items];
+                    $result[] = ['cat' => $category, 'items' => $items];
                     $seen[$category] = true;
                 }
             }
         }
+
         foreach ($groups as $category => $items) {
             if (!isset($seen[$category])) {
-                $result[] = ['cat'=>$category,'items'=>$items];
+                $result[] = ['cat' => $category, 'items' => $items];
             }
         }
+
         return $result;
     }
 
@@ -192,5 +226,4 @@ final class EncoreCatalogService
         }
         return false;
     }
-
 }
