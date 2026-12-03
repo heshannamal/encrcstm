@@ -86,13 +86,13 @@
 
  /* start-a-kit chooser modal */
  var modal=document.getElementById('kitModal'), toast=document.getElementById('toast'), tT;
- function openKit(){ modal.classList.add('on'); modal.setAttribute('aria-hidden','false'); }
- function closeKit(){ modal.classList.remove('on'); modal.setAttribute('aria-hidden','true'); }
+ function openKit(){ if(!modal)return; modal.classList.add('on'); modal.setAttribute('aria-hidden','false'); }
+ function closeKit(){ if(!modal)return; modal.classList.remove('on'); modal.setAttribute('aria-hidden','true'); }
  document.querySelectorAll('[data-openkit]').forEach(function(el){ el.addEventListener('click',function(e){ e.preventDefault(); openKit(); }); });
- modal.querySelectorAll('[data-close]').forEach(function(el){ el.addEventListener('click',function(){ closeKit(); }); });
+ if(modal)modal.querySelectorAll('[data-close]').forEach(function(el){ el.addEventListener('click',function(){ closeKit(); }); });
  document.addEventListener('keydown',function(e){
   if(e.key!=='Escape') return;
-  if(modal.classList.contains('on')){ closeKit(); }
+  if(modal&&modal.classList.contains('on')){ closeKit(); }
   else { goHome(); }
  });
  document.querySelectorAll('[data-stub]').forEach(function(el){
