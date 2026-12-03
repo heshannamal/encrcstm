@@ -44,7 +44,6 @@
     <span class="go">Start a project <span class="ar">→</span></span>
    </a>
   </div>
-  </div>
  </div>
 </header>
 </div>
