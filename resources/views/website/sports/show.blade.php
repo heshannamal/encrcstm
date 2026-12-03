@@ -22,6 +22,7 @@
 @include('website.sports.sections.testimonials')
 @include('website.sports.sections.club_logos')
 @include('website.sports.sections.footer')
+@include('website.sports.sections.kit_modal')
 @endsection
 
 @push('scripts')

@@ -6,22 +6,13 @@ namespace App\Http\Controllers;
 
 use App\Services\EncoreCatalogService;
 use Illuminate\Contracts\View\View;
-use Illuminate\Http\RedirectResponse;
 
 final class SportController
 {
-    public function show(string $sport, EncoreCatalogService $catalog): View|RedirectResponse
+    public function show(string $sport, EncoreCatalogService $catalog): View
     {
         $sports = config('sports', []);
         abort_unless(isset($sports[$sport]), 404);
-
-        // Unapproved sport landing pages must never render their placeholder content.
-        // Preserve the sport selection in the approved sales-channel Shop catalog.
-        if ($sport !== 'volleyball') {
-            return redirect()->route('shop.catalog', [
-                'selectedSport' => (int) $sports[$sport]['id'],
-            ]);
-        }
 
         $details = match ($sport) {
             'baseball' => $this->baseball(),

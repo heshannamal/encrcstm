@@ -11,7 +11,7 @@
  <div class="wrap hero-inner">
   <h1>{{ $page['hero']['lead'] }} <span class="r">{{ $page['hero']['accent'] }}</span></h1>
   <p class="hero-sub">{{ $page['hero']['subtitle'] }}</p>
-  <div class="hero-cta"><span class="btn ec-coming-soon" aria-label="Design Your Kit coming soon" style="cursor:not-allowed;opacity:.75"><span>Design Your Kit</span><span class="ar">Coming Soon</span></span></div>
+  <div class="hero-cta"><a class="btn" data-openkit href="#"><span>Start a kit</span><span class="ar">→</span></a></div>
   <div class="hero-facts">
    @foreach($page['hero']['facts'] as $fact)
     @if($loop->index === 3)<span class="fbreak"></span>@elseif(!$loop->first)<span class="sep"></span>@endif

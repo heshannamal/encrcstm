@@ -3,8 +3,8 @@
  <div class="wrap">
   <div class="cta">
    <div>
-    <h2>{{ $page['name'] }} <em>teamwear.</em></h2>
-    <div style="margin-top:26px;display:flex;gap:13px;flex-wrap:wrap"><span class="btn ec-coming-soon" aria-label="Design Your Kit coming soon" style="cursor:not-allowed;opacity:.75"><span>Design Your Kit</span><span class="ar">Coming Soon</span></span></div>
+    <h2>Build your <em>{{ strtolower($page['name']) }}</em> kit.</h2>
+    <div style="margin-top:26px;display:flex;gap:13px;flex-wrap:wrap"><a class="btn" data-openkit href="#"><span>Start a kit</span><span class="ar">→</span></a></div>
    </div>
    <div class="con">
     <a href="tel:{{ $page['contact']['phone_link'] }}">{{ $page['contact']['phone_display'] }}</a>
