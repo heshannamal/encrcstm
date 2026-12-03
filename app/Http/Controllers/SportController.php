@@ -6,13 +6,19 @@ namespace App\Http\Controllers;
 
 use App\Services\EncoreCatalogService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 
 final class SportController
 {
-    public function show(string $sport, EncoreCatalogService $catalog): View
+    public function show(string $sport, EncoreCatalogService $catalog): View|RedirectResponse
     {
         $sports = config('sports', []);
         abort_unless(isset($sports[$sport]), 404);
+
+        // Keep unfinished sport pages accessible through the filtered catalog temporarily.
+        if ($sport !== 'volleyball') {
+            return redirect()->route('shop.catalog', ['selectedSport' => $sports[$sport]['id']]);
+        }
 
         $details = match ($sport) {
             'baseball' => $this->baseball(),

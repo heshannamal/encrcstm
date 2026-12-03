@@ -14,6 +14,7 @@
 <body>
     @yield('content')
     @include('website.partials.feedback')
+    @include('website.partials.pdt-coming-soon')
     @stack('scripts')
 </body>
 </html>

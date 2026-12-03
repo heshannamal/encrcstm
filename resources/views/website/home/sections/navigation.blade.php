@@ -8,7 +8,7 @@
   <span class="nav-cta">
    <a class="btn catalog" href="https://encr.co/customer_catalog"><span>Catalog</span><span class="ar">→</span></a>
    <a class="btn shop" href="{{ route('shop.catalog') }}"><span>Shop</span><span class="ar">→</span></a>
-   <a class="btn" href="https://design.encr.co/"><span>Start a kit</span><span class="ar">→</span></a>
+   <a class="btn" href="#pdt-coming-soon" data-pdt-coming-soon aria-haspopup="dialog"><span>Start a kit</span><span class="ar">→</span></a>
   </span>
   @include('shop.partials.nav-account')
  </div>

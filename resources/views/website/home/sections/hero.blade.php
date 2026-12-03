@@ -7,13 +7,13 @@
   <div class="blob b1"></div>
   <div class="blob b2"></div>
   <div class="hero-slides">
-   <div class="hslide on" style="background-image:url({{ asset('assets/reference/e321825f2aea5dc04dc6.jpg') }})" role="img" aria-label="Baseball"></div>
+   <div class="hslide on" style="background-image:url({{ asset('assets/reference/0fc5d55437b88dfcd201.jpg') }})" role="img" aria-label="Lacrosse sideline"></div>
    <div class="hslide" style="background-image:url('{{ asset('assets/reference/encore_volleyball_approved_hero.jpg') }}');background-position:50% 40%" role="img" aria-label="Volleyball"></div>
+   <div class="hslide" style="background-image:url({{ asset('assets/reference/c5a59042facc540ac438.jpg') }})" role="img" aria-label="Basketball"></div>
    <div class="hslide" style="background-image:url({{ asset('assets/reference/fe710de5b7de040d2fab.jpg') }})" role="img" aria-label="Soccer"></div>
-   <div class="hslide" style="background-image:url({{ asset('assets/reference/0fc5d55437b88dfcd201.jpg') }})" role="img" aria-label="Lacrosse sideline"></div>
+   <div class="hslide" style="background-image:url({{ asset('assets/reference/e321825f2aea5dc04dc6.jpg') }})" role="img" aria-label="Baseball"></div>
    <div class="hslide" style="background-image:url({{ asset('assets/reference/f330dc70d75367fe5ece.jpg') }})" role="img" aria-label="Muay Thai"></div>
    <div class="hslide" style="background-image:url({{ asset('assets/reference/d9604dec547ea3bca55c.jpg') }})" role="img" aria-label="Outrigger"></div>
-   <div class="hslide" style="background-image:url({{ asset('assets/reference/c5a59042facc540ac438.jpg') }})" role="img" aria-label="Basketball"></div>
   </div>
   <div class="veil"></div>
  </div>
@@ -27,12 +27,12 @@
     <div><h3>Shop Lifestyle</h3><p>Ready-to-wear pieces, shipped straight to your door.</p></div>
     <span class="go">Shop the store <span class="ar">→</span></span>
    </a>
-   <a class="hpath" href="{{ config('site.builder_url') }}">
+   <a class="hpath" href="#pdt-coming-soon" data-pdt-coming-soon aria-haspopup="dialog">
     <div class="top">
      <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M48,64a8,8,0,0,1,8-8H72V40a8,8,0,0,1,16,0V56h16a8,8,0,0,1,0,16H88V88a8,8,0,0,1-16,0V72H56A8,8,0,0,1,48,64ZM184,192h-8v-8a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0v-8h8a8,8,0,0,0,0-16Zm56-48H224V128a8,8,0,0,0-16,0v16H192a8,8,0,0,0,0,16h16v16a8,8,0,0,0,16,0V160h16a8,8,0,0,0,0-16ZM219.31,80,80,219.31a16,16,0,0,1-22.62,0L36.68,198.63a16,16,0,0,1,0-22.63L176,36.69a16,16,0,0,1,22.63,0l20.68,20.68A16,16,0,0,1,219.31,80Zm-54.63,32L144,91.31l-96,96L68.68,208ZM208,68.69,187.31,48l-32,32L176,100.69Z"/></svg>
     </div>
-    <div><h3>Design Your Kit</h3><p>Build your team kit live in our online design tool.</p></div>
-    <span class="go">Open the builder <span class="ar">→</span></span>
+    <div><h3>Design Your Kit</h3><p>Our online design tool is coming soon.</p></div>
+    <span class="go">Coming Soon <span class="ar">→</span></span>
    </a>
    <a class="hpath" href="{{ config('site.team_url') }}">
     <div class="top">
