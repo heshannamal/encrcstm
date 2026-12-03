@@ -7,13 +7,15 @@
   <div class="blob b1"></div>
   <div class="blob b2"></div>
   <div class="hero-slides">
-   <div class="hslide on" style="background-image:url({{ asset('assets/reference/e321825f2aea5dc04dc6.jpg') }})" role="img" aria-label="Baseball"></div>
-   <div class="hslide" style="background-image:url('{{ asset('assets/reference/8b9c200e2f2587debe2e.jpg') }}');background-position:50% 40%" role="img" aria-label="Volleyball"></div>
-   <div class="hslide" style="background-image:url({{ asset('assets/reference/fe710de5b7de040d2fab.jpg') }})" role="img" aria-label="Soccer"></div>
-   <div class="hslide" style="background-image:url({{ asset('assets/reference/0fc5d55437b88dfcd201.jpg') }})" role="img" aria-label="Lacrosse sideline"></div>
-   <div class="hslide" style="background-image:url({{ asset('assets/reference/f330dc70d75367fe5ece.jpg') }})" role="img" aria-label="Muay Thai"></div>
-   <div class="hslide" style="background-image:url({{ asset('assets/reference/d9604dec547ea3bca55c.jpg') }})" role="img" aria-label="Outrigger"></div>
-   <div class="hslide" style="background-image:url({{ asset('assets/reference/c5a59042facc540ac438.jpg') }})" role="img" aria-label="Basketball"></div>
+   <div class="hslide on" style="background-image:url('{{ asset('assets/reference/0fc5d55437b88dfcd201.jpg') }}')" role="img" aria-label="Lacrosse"></div>
+   <div class="hslide" style="background-image:url('{{ asset('assets/reference/8b9c200e2f2587debe2e.jpg') }}');background-position:50% 40%" role="img" aria-label="Volleyball">
+    <div class="ec-approved-volleyball" style="position:absolute;inset:0;background-image:url('https://drive.google.com/thumbnail?id=1DzEoHCEKz_F1L1F8GZy5A1GLMCMmHX_A&sz=w1920');background-size:cover;background-position:center 40%;background-repeat:no-repeat" aria-hidden="true"></div>
+   </div>
+   <div class="hslide" style="background-image:url('{{ asset('assets/reference/c5a59042facc540ac438.jpg') }}')" role="img" aria-label="Basketball"></div>
+   <div class="hslide" style="background-image:url('{{ asset('assets/reference/fe710de5b7de040d2fab.jpg') }}')" role="img" aria-label="Soccer"></div>
+   <div class="hslide" style="background-image:url('{{ asset('assets/reference/e321825f2aea5dc04dc6.jpg') }}')" role="img" aria-label="Baseball"></div>
+   <div class="hslide" style="background-image:url('{{ asset('assets/reference/f330dc70d75367fe5ece.jpg') }}')" role="img" aria-label="Muay Thai"></div>
+   <div class="hslide" style="background-image:url('{{ asset('assets/reference/d9604dec547ea3bca55c.jpg') }}')" role="img" aria-label="Outrigger"></div>
   </div>
   <div class="veil"></div>
  </div>
