@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Services\EncoreCatalogService;
+use App\Support\SportCatalogUrl;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 
@@ -17,7 +18,7 @@ final class SportController
 
         // Keep unfinished sport pages accessible through the filtered catalog temporarily.
         if ($sport !== 'volleyball') {
-            return redirect()->route('shop.catalog', ['selectedSport' => $sports[$sport]['id']]);
+            return redirect()->away(SportCatalogUrl::forSport((int) $sports[$sport]['id']));
         }
 
         $details = match ($sport) {

@@ -15,5 +15,6 @@ return [
     'email' => 'info@encorecustom.com',
     'builder_url' => 'https://design.encr.co/',
     'lifestyle_url' => 'https://encr.co/product_filter?selectedCategory=3&selectedGender=All&selectedSport=18&selectedStyle=0',
+    'sport_catalog_url' => 'https://encr.co/product_filter',
     'team_url' => 'https://encr.co/customer_catalog',
 ];
