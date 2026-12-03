@@ -19,7 +19,6 @@
  </div>
  <div class="wrap hero-inner">
   <h1>Made to order.<br>Made to <span class="r">win.</span></h1>
-  <p class="hero-sub">Pick where you'd like to start</p>
   <div class="hero-paths">
    <a class="hpath" href="{{ route('shop.catalog') }}">
     <div class="top">
