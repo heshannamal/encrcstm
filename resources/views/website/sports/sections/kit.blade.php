@@ -1,5 +1,5 @@
 <!-- THE KIT -->
-<section class="section" id="kit">
+{{-- <section class="section" id="kit">
  <div class="wrap"><div class="kit-head">
   <h2 class="h-sec reveal d1">{{ $page['kit_heading']['before'] }} <em>{{ $page['kit_heading']['accent'] }}</em> {{ $page['kit_heading']['after'] }}</h2>
  </div></div>
@@ -30,7 +30,7 @@
    @endforeach
   </div>
  </div>
-</section>
+</section> --}}
 <section class="section light" id="catalog">
  <div class="wrap">
   <h2 class="h-sec reveal d1">{{ $page['name'] }} <em>Catalog</em></h2>
