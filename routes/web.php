@@ -29,8 +29,11 @@ Route::post('/register', [ShopAccountController::class, 'register'])->middleware
 Route::post('/logout', [ShopAccountController::class, 'logout'])->name('shop.logout');
 Route::get('/profile', [ShopAccountController::class, 'profile'])->name('shop.profile');
 Route::patch('/profile', [ShopAccountController::class, 'updateProfile'])->name('shop.profile.update');
+Route::get('/profile/address', [ShopAccountController::class, 'address'])->name('shop.profile.address');
+Route::patch('/profile/address', [ShopAccountController::class, 'updateAddress'])->name('shop.profile.address.update');
 Route::get('/my-orders', [ShopAccountController::class, 'orderHistory'])->name('shop.orders');
 Route::get('/my-orders/{id}', [ShopAccountController::class, 'order'])->whereNumber('id')->name('shop.order');
+Route::get('/my-orders/{id}/details', [ShopAccountController::class, 'orderDetailsModal'])->whereNumber('id')->name('shop.order.details');
 
 Route::get('/checkout', [ShopCheckoutController::class, 'checkout'])->name('shop.checkout');
 Route::post('/checkout/billing', [ShopCheckoutController::class, 'saveBilling'])->name('shop.checkout.billing');

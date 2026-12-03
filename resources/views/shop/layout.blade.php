@@ -16,7 +16,7 @@
   <span class="nav-cta">
    <a class="btn catalog" href="https://encr.co/customer_catalog"><span>Catalog</span><span class="ar">→</span></a>
    <a class="btn shop" href="{{ route('shop.catalog') }}"><span>Shop</span><span class="ar">→</span></a>
-   <a class="btn" href="{{ config('site.builder_url', 'https://dev.encr.co/') }}"><span>Start a kit</span><span class="ar">→</span></a>
+   <a class="btn" href="{{ config('site.builder_url', 'https://design.encr.co/') }}"><span>Start a kit</span><span class="ar">→</span></a>
   </span>
   @include('shop.partials.nav-account')
  </div>

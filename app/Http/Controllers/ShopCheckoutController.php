@@ -93,7 +93,7 @@ final class ShopCheckoutController extends Controller
             $cartResponse = $this->cart->items((string) session('encore_cart_temp_id', ''));
             $ownedIds = array_fill_keys($ids, true);
             $rawItems = collect(($cartResponse['success'] ?? false) ? ($cartResponse['cart_items'] ?? []) : [])
-                ->filter('is_array')
+                ->filter(fn ($row) => is_array($row))
                 ->filter(fn ($row) => isset($ownedIds[(int) data_get($row, 'cart_id', 0)]))
                 ->keyBy(fn ($row) => (int) data_get($row, 'cart_id', 0));
 

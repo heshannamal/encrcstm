@@ -4,6 +4,8 @@ namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -50,6 +52,80 @@ class EncoreApiClient
         return $this->request('post', $endpoint, $payload, $withSystemHeaders);
     }
 
+    /**
+     * Send a multipart/form-data POST request with file attachments.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, \Illuminate\Http\UploadedFile>  $files
+     */
+    public function postMultipart(string $endpoint, array $payload = [], array $files = [], bool $withSystemHeaders = true): array
+    {
+        $this->assertConfigured($withSystemHeaders);
+
+        $endpoint = ltrim($endpoint, '/');
+        $url = $this->baseUrl . '/' . $endpoint;
+
+        try {
+            $client = Http::acceptJson()
+                ->timeout($this->timeout)
+                ->connectTimeout($this->connectTimeout)
+                ->withHeaders($this->headers($withSystemHeaders));
+
+            if ($this->bearerToken()) {
+                $client = $client->withToken($this->bearerToken());
+            }
+
+            foreach ($files as $fieldName => $file) {
+                $realPath = $file->getRealPath();
+                $contents = $realPath !== false ? file_get_contents($realPath) : false;
+                if ($contents === false) {
+                    throw new RuntimeException('Unable to read the uploaded file.');
+                }
+
+                $client = $client->attach(
+                    (string) $fieldName,
+                    $contents,
+                    $file->getClientOriginalName()
+                );
+            }
+
+            $formData = [];
+            foreach ($payload as $key => $value) {
+                if (!is_null($value)) {
+                    $formData[$key] = is_bool($value) ? ($value ? '1' : '0') : (string) $value;
+                }
+            }
+
+            $response = $client->post($url, $formData);
+
+            return $this->parseResponse($response, $endpoint);
+        } catch (ConnectionException $e) {
+            Log::error('Encore API multipart connection failed.', [
+                'endpoint' => $endpoint,
+                'base_url' => $this->baseUrl,
+                'message' => $e->getMessage(),
+            ]);
+
+            throw new RuntimeException(
+                'The shop service is currently unreachable. Please try again.',
+                0,
+                $e
+            );
+        } catch (Throwable $e) {
+            Log::error('Encore API multipart request failed.', [
+                'endpoint' => $endpoint,
+                'base_url' => $this->baseUrl,
+                'message' => $e->getMessage(),
+            ]);
+
+            throw new RuntimeException(
+                'We could not complete your request. Please try again.',
+                0,
+                $e
+            );
+        }
+    }
+
     public function put(string $endpoint, array $payload = [], bool $withSystemHeaders = true): array
     {
         return $this->request('put', $endpoint, $payload, $withSystemHeaders);
@@ -58,6 +134,80 @@ class EncoreApiClient
     public function delete(string $endpoint, array $payload = [], bool $withSystemHeaders = true): array
     {
         return $this->request('delete', $endpoint, $payload, $withSystemHeaders);
+    }
+
+    /**
+     * Execute multiple GET requests concurrently and return decoded JSON arrays keyed by the input keys.
+     *
+     * @param  array<int|string, string>  $endpoints
+     * @return array<int|string, array<string, mixed>>
+     */
+    public function getMany(array $endpoints, bool $withSystemHeaders = true): array
+    {
+        if (empty($endpoints)) {
+            return [];
+        }
+
+        $this->assertConfigured($withSystemHeaders);
+
+        $headers = $this->headers($withSystemHeaders);
+        $bearerToken = $this->bearerToken();
+        $baseUrl = $this->baseUrl;
+        $timeout = $this->timeout;
+        $connectTimeout = $this->connectTimeout;
+
+        try {
+            $responses = Http::pool(function (Pool $pool) use (
+                $endpoints,
+                $baseUrl,
+                $headers,
+                $bearerToken,
+                $timeout,
+                $connectTimeout
+            ) {
+                $requests = [];
+
+                foreach ($endpoints as $key => $endpoint) {
+                    $url = $baseUrl . '/' . ltrim((string) $endpoint, '/');
+                    $request = $pool->as((string) $key)
+                        ->acceptJson()
+                        ->asJson()
+                        ->timeout($timeout)
+                        ->connectTimeout($connectTimeout)
+                        ->withHeaders($headers);
+
+                    if ($bearerToken) {
+                        $request = $request->withToken($bearerToken);
+                    }
+
+                    $requests[] = $request->get($url);
+                }
+
+                return $requests;
+            });
+        } catch (Throwable $e) {
+            Log::warning('Encore API pooled request failed.', [
+                'message' => $e->getMessage(),
+            ]);
+
+            return [];
+        }
+
+        $results = [];
+
+        foreach ($endpoints as $key => $endpoint) {
+            $response = $responses[(string) $key] ?? null;
+
+            if ($response instanceof Response && $response->successful()) {
+                $decoded = $response->json();
+
+                if (is_array($decoded)) {
+                    $results[$key] = $decoded;
+                }
+            }
+        }
+
+        return $results;
     }
 
     public function asset($path): string
@@ -147,46 +297,7 @@ class EncoreApiClient
                 ? $client->get($url, $data)
                 : $client->{$method}($url, $data);
 
-            $contentType = strtolower((string) $response->header('Content-Type'));
-            $decoded = $response->json();
-            $json = is_array($decoded) ? $decoded : [];
-            $json['_http_status'] = $response->status();
-
-            /*
-             * A successful HTML response usually means the configured API URL
-             * points at a web route, login page, or wrong application path.
-             */
-            if (!is_array($decoded)) {
-                Log::warning('Encore API returned a non-JSON response.', [
-                    'endpoint' => $endpoint,
-                    'status' => $response->status(),
-                    'content_type' => $contentType,
-                    'body_preview' => Str::limit(strip_tags((string) $response->body()), 300),
-                ]);
-
-                return [
-                    'success' => false,
-                    'message' => 'The shop service returned an invalid response. Please try again.',
-                    '_http_status' => $response->status(),
-                    '_error_code' => 'encore_non_json_response',
-                ];
-            }
-
-            if (!$response->successful()) {
-                Log::warning('Encore API request returned an error.', [
-                    'endpoint' => $endpoint,
-                    'status' => $response->status(),
-                    'response' => $this->safeLogResponse($json),
-                ]);
-
-                $json['success'] = false;
-                $json['message'] = $this->publicMessage(
-                    $json['message'] ?? null,
-                    $response->status()
-                );
-            }
-
-            return $json;
+            return $this->parseResponse($response, $endpoint);
         } catch (ConnectionException $e) {
             Log::error('Encore API connection failed.', [
                 'endpoint' => $endpoint,
@@ -212,6 +323,50 @@ class EncoreApiClient
                 $e
             );
         }
+    }
+
+    protected function parseResponse(Response $response, string $endpoint): array
+    {
+        $contentType = strtolower((string) $response->header('Content-Type'));
+        $decoded = $response->json();
+        $json = is_array($decoded) ? $decoded : [];
+        $json['_http_status'] = $response->status();
+
+        /*
+         * A successful HTML response usually means the configured API URL
+         * points at a web route, login page, or wrong application path.
+         */
+        if (!is_array($decoded)) {
+            Log::warning('Encore API returned a non-JSON response.', [
+                'endpoint' => $endpoint,
+                'status' => $response->status(),
+                'content_type' => $contentType,
+                'body_preview' => Str::limit(strip_tags((string) $response->body()), 300),
+            ]);
+
+            return [
+                'success' => false,
+                'message' => 'The shop service returned an invalid response. Please try again.',
+                '_http_status' => $response->status(),
+                '_error_code' => 'encore_non_json_response',
+            ];
+        }
+
+        if (!$response->successful()) {
+            Log::warning('Encore API request returned an error.', [
+                'endpoint' => $endpoint,
+                'status' => $response->status(),
+                'response' => $this->safeLogResponse($json),
+            ]);
+
+            $json['success'] = false;
+            $json['message'] = $this->publicMessage(
+                $json['message'] ?? null,
+                $response->status()
+            );
+        }
+
+        return $json;
     }
 
     protected function client(bool $withSystemHeaders): PendingRequest
