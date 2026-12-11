@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Services\EncoreProductService;
+use App\Services\EncoreCatalogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -13,7 +14,7 @@ final class ShoppingController extends Controller
 {
     public function __construct(private EncoreProductService $products) {}
 
-    public function catalog(Request $request, \App\Services\EncoreCatalogService $catalog)
+    public function catalog(Request $request, EncoreCatalogService $catalog)
     {
         $filters = [
             'selectedCategory' => $request->integer('selectedCategory', 2),
@@ -27,21 +28,10 @@ final class ShoppingController extends Controller
         $error = null;
 
         $categories = [];
-        $styles = [
-            ['id' => 20, 'product_category_name' => 'Game Uniforms'],
-            ['id' => 8, 'product_category_name' => 'Shorts & Skirts'],
-            ['id' => 11, 'product_category_name' => 'Tops'],
-            ['id' => 9, 'product_category_name' => 'Socks'],
-            ['id' => 2, 'product_category_name' => 'Pants & Sweats'],
-            ['id' => 7, 'product_category_name' => 'Hoodies & Fleece'],
-            ['id' => 1, 'product_category_name' => 'Bags'],
-            ['id' => 17, 'product_category_name' => 'Hats'],
-            ['id' => 5, 'product_category_name' => 'Outerwear'],
-            ['id' => 3, 'product_category_name' => 'Underwear & Bras'],
-            ['id' => 23, 'product_category_name' => 'Compression Bottoms'],
-            ['id' => 22, 'product_category_name' => 'Compression Tops'],
-            ['id' => 21, 'product_category_name' => 'Compression & Leggings'],
-        ];
+        $styles = [];
+        foreach (EncoreCatalogService::STYLES as $id => $name) {
+            $styles[] = ['id' => $id, 'product_category_name' => $name];
+        }
 
         try {
             $sportGroups = $catalog->salesChannelGroups((int) $filters['selectedSport'], [
@@ -82,7 +72,13 @@ final class ShoppingController extends Controller
                 $items = $items->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
             }
 
-            $grouped = $items->groupBy('category');
+            // Product sorting must not change the order of the style sections.
+            $groupedItems = $items->groupBy('category');
+            $grouped = collect($sportGroups)
+                ->map(fn ($group) => trim((string) ($group['cat'] ?? 'Other Products')))
+                ->unique()
+                ->filter(fn ($category) => $groupedItems->has($category))
+                ->mapWithKeys(fn ($category) => [$category => $groupedItems->get($category)]);
         } catch (Throwable $exception) {
             Log::error('Shop catalog failed while using sales channel service', [
                 'exception' => get_class($exception),

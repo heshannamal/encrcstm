@@ -6,10 +6,9 @@ namespace App\Services;
 
 final class EncoreCatalogService
 {
-    private const STYLES = [
-        20 => 'Game Uniforms',
-        8 => 'Shorts & Skirts',
+    public const STYLES = [
         11 => 'Tops',
+        8 => 'Shorts & Skirts',
         9 => 'Socks',
         2 => 'Pants & Sweats',
         7 => 'Hoodies & Fleece',
@@ -20,6 +19,7 @@ final class EncoreCatalogService
         23 => 'Compression Bottoms',
         22 => 'Compression Tops',
         21 => 'Compression & Leggings',
+        20 => 'Game Uniforms',
     ];
 
     public function __construct(private readonly EncoreProductService $products)
@@ -54,6 +54,7 @@ final class EncoreCatalogService
     private function groupProducts(array $products, int $sportId, array $filters): array
     {
         $groups = [];
+        $groupStyleIds = [];
 
         foreach ($products as $raw) {
             $productId = data_get($raw, 'id') ?? data_get($raw, 'sub_product_id');
@@ -120,6 +121,10 @@ final class EncoreCatalogService
                 $category = 'Other Products';
             }
 
+            if (is_numeric($styleId) && (int) $styleId > 0) {
+                $groupStyleIds[$category] ??= (int) $styleId;
+            }
+
             $groups[$category][] = [
                 'id' => $productId,
                 'price' => $card['price'] === null ? 0.0 : (float) $card['price'],
@@ -140,23 +145,26 @@ final class EncoreCatalogService
             ];
         }
 
-        // Keep the familiar catalog grouping order.
-        $result = [];
-        $seen = [];
-
-        foreach (self::STYLES as $name) {
-            foreach ($groups as $category => $items) {
-                if (strcasecmp($category, $name) === 0 && !isset($seen[$category])) {
-                    $result[] = ['cat' => $category, 'items' => $items];
-                    $seen[$category] = true;
+        // Prefer the provider's style ID; use the known label only when no ID is supplied.
+        $priority = array_flip(array_keys(self::STYLES));
+        $rank = static function (string $category) use ($groupStyleIds, $priority): int {
+            if (isset($groupStyleIds[$category])) {
+                return $priority[$groupStyleIds[$category]] ?? PHP_INT_MAX;
+            }
+            foreach (self::STYLES as $id => $name) {
+                if (strcasecmp($category, $name) === 0) {
+                    return $priority[$id];
                 }
             }
-        }
 
+            return PHP_INT_MAX;
+        };
+
+        uksort($groups, static fn ($a, $b) => $rank((string) $a) <=> $rank((string) $b));
+
+        $result = [];
         foreach ($groups as $category => $items) {
-            if (!isset($seen[$category])) {
-                $result[] = ['cat' => $category, 'items' => $items];
-            }
+            $result[] = ['cat' => $category, 'items' => $items];
         }
 
         return $result;
