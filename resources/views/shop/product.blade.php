@@ -64,23 +64,6 @@
 <script>
 (function(){
  const image=document.getElementById('ecMainImage');
- if(image){
-   const candidates=[...new Set(@json(array_values($imgs)))];
-   const fallback=@json(asset('images/product-placeholder.svg'));
-   const failed=new Set();
-   const selectImage=src=>{
-     image.src=src;
-     document.querySelectorAll('.ec-thumb-button').forEach(el=>el.classList.toggle('selected',el.dataset.gallerySrc===src));
-   };
-   const recover=()=>{
-     const current=image.getAttribute('src');
-     if(current===fallback)return;
-     failed.add(current);
-     selectImage(candidates.find(src=>!failed.has(src))||fallback);
-   };
-   image.addEventListener('error',recover);
-   if(image.complete&&image.naturalWidth===0)recover();
- }
  document.querySelectorAll('[data-gallery-src]').forEach(function(btn){btn.addEventListener('click',function(){if(image)image.src=btn.dataset.gallerySrc;document.querySelectorAll('.ec-thumb-button').forEach(function(el){el.classList.toggle('selected',el.dataset.gallerySrc===btn.dataset.gallerySrc)})})});
  const combinations=@json($options['combinations'] ?? []);
  const size=document.getElementById('ecSize'),color=document.getElementById('ecColor'),qty=document.getElementById('ecQuantity'),button=document.getElementById('ecAddButton'),message=document.getElementById('ecStock');

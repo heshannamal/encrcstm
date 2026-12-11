@@ -404,7 +404,7 @@ final class EncoreProductService
         // The provider often returns mockup_img = null while mockup_img_1,
         // mockup_img_2, etc. contain the actual uploaded files.
         // Prefer sub-product images; use parent product images only as fallback.
-        $image = $this->firstUsableImage($item, [
+        $image = $this->first($item, [
             'display_main_image',
             'product_display_detail.product_main_image',
             'display_product_image',
@@ -625,7 +625,7 @@ final class EncoreProductService
             $this->first($item, ['mockup_img_3', 'product_details.mockup_img_3']),
             $this->first($item, ['mockup_img_4', 'product_details.mockup_img_4']),
             $this->first($item, ['image', 'image_url', 'product_image']),
-        ])->filter(fn ($path) => $this->usableImage($path))->values();
+        ])->filter(fn ($path) => filled($path))->values();
 
         foreach (['display_product_images', 'images', 'product_images'] as $path) {
             $value = data_get($item, $path);
@@ -641,7 +641,7 @@ final class EncoreProductService
         }
 
         $legacyImages = $legacyImages
-            ->filter(fn ($path) => $this->usableImage($path))
+            ->filter(fn ($path) => filled($path))
             ->unique()
             ->values();
 
@@ -664,11 +664,23 @@ final class EncoreProductService
             ]),
         ];
 
-        // Keep every usable custom image ahead of the legacy fallback gallery.
-        $images = collect($customImageSlots)->concat($legacyImages)
-            ->filter(fn ($path) => $this->usableImage($path))
-            ->map(fn ($path) => $this->api->asset(trim($path)))
+        $gallerySlots = [];
+        $slotCount = max(4, $legacyImages->count());
+
+        for ($index = 0; $index < $slotCount; $index++) {
+            $custom = $customImageSlots[$index] ?? null;
+            $legacy = $legacyImages->get($index);
+            $chosen = filled($custom) ? $custom : $legacy;
+
+            if (filled($chosen)) {
+                $gallerySlots[] = $chosen;
+            }
+        }
+
+        $images = collect($gallerySlots)
+            ->filter(fn ($path) => filled($path))
             ->unique()
+            ->map(fn ($path) => $this->api->asset($path))
             ->values();
 
         if ($images->isEmpty()) {
@@ -851,27 +863,6 @@ final class EncoreProductService
         }
 
         return (array) json_decode(json_encode($value), true);
-    }
-
-    protected function usableImage($value): bool
-    {
-        if (!is_string($value) || trim($value)==='' || in_array(strtolower(trim($value)), ['null','undefined'],true)) {
-            return false;
-        }
-        $path = parse_url(str_replace('\\','/',trim($value)), PHP_URL_PATH);
-        return is_string($path) && $path!=='' && !preg_match('/(?:no[\s_-]*image|image[\s_-]*not[\s_-]*available|placeholder|default[\s_-]*image)/i', basename(rawurldecode($path)));
-    }
-
-    protected function firstUsableImage(array $item, array $paths): ?string
-    {
-        foreach ($paths as $path) {
-            $value = data_get($item,$path);
-            if (is_array($value)) {
-                $value = $this->first($value,['url','path','image','image_url']);
-            }
-            if ($this->usableImage($value)) return $value;
-        }
-        return null;
     }
 
     protected function first(array $data, array $paths, $default = null)
