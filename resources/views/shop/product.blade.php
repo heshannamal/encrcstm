@@ -55,10 +55,9 @@
          $colorHex = data_get($color,'hex') ?: data_get($color,'hex_code') ?: data_get($color,'color_hex');
          $colorHex = is_string($colorHex) && preg_match('/^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i', $colorHex) ? '#'.ltrim($colorHex,'#') : null;
         @endphp
-        <label class="ec-color-option">
-         <input type="radio" name="color_id" value="{{ data_get($color,'id') }}" required>
-         @if($colorHex)<span class="ec-color-swatch" style="--swatch: {{ $colorHex }}" aria-hidden="true"></span>@endif
-         <span>{{ $colorLabel }}</span>
+        <label class="ec-color-option" title="{{ $colorLabel }}">
+         <input type="radio" name="color_id" value="{{ data_get($color,'id') }}" aria-label="{{ $colorLabel }}" required>
+         <span class="ec-color-swatch {{ $colorHex ? '' : 'ec-color-swatch-unknown' }}" @if($colorHex) style="--swatch: {{ $colorHex }}" @endif aria-hidden="true"></span>
         </label>
        @endforeach
       </div>

@@ -1195,8 +1195,13 @@ body.ec-shop-busy{cursor:progress}
 .ec-detail-buy .ec-color-field{min-width:0;border:0;padding:0;margin:0 0 18px}
 .ec-color-field legend{padding:0;margin-bottom:6px;font-size:12px;color:#52616e;font-weight:700}
 .ec-color-options{display:flex;flex-wrap:wrap;gap:8px}
-.ec-color-options .ec-color-option{display:inline-flex;align-items:center;gap:7px;border:1px solid #d7dde1;border-radius:5px;padding:8px 10px;margin:0;color:#34434d;font-size:13px;font-weight:500;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
-.ec-color-option input{margin:0;flex:none;accent-color:#e70033;width:16px;height:16px}
-.ec-color-option:has(input:checked){border-color:#e70033;background:#fff5f7}
-.ec-color-option:focus-within{outline:2px solid #e70033;outline-offset:2px}
+.ec-color-options .ec-color-option{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex:none;border:1px solid transparent;border-radius:50%;padding:3px;margin:0;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.ec-color-option input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ec-color-option:has(input:checked){border-color:#e70033;box-shadow:0 0 0 1px #e70033}
+.ec-color-option:has(input:focus-visible){outline:2px solid #34434d;outline-offset:3px}
 .ec-shell .ec-category-toggle:focus-visible{outline:2px solid #e70033;outline-offset:2px}
+
+.ec-color-options .ec-color-option:hover{border-color:#88939c}
+.ec-color-options .ec-color-option:has(input:checked):hover{border-color:#e70033}
+.ec-color-options .ec-color-swatch{display:block;width:26px;height:26px;border-radius:50%;box-shadow:none;border:1px solid rgba(20,35,45,.16);pointer-events:none}
+.ec-color-options .ec-color-swatch-unknown{background:repeating-linear-gradient(135deg,#fff 0 4px,#cfd6db 4px 8px)}
