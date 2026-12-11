@@ -45,11 +45,29 @@
    <div class="ec-size-display">@forelse($sizes as $size)<span>{{ data_get($size,'size_name',data_get($size,'name','Size')) }}</span>@empty<span>Contact our team for available sizes.</span>@endforelse</div>
    <div class="ec-fieldset">
     <div class="ec-field"><label for="ecSize">Select size</label><select name="size_id" id="ecSize" class="ec-select" required><option value="">Choose size</option>@foreach($sizes as $size)<option value="{{ data_get($size,'id') }}">{{ data_get($size,'size_name',data_get($size,'name','Size')) }}</option>@endforeach</select></div>
-    @if($hasColors)<div class="ec-field"><label for="ecColor">Color</label><select name="color_id" id="ecColor" class="ec-select" required><option value="">Choose color</option>@foreach($options['colors'] as $color)<option value="{{ data_get($color,'id') }}">{{ data_get($color,'color_name',data_get($color,'pantone_code',data_get($color,'hex','Color'))) }}</option>@endforeach</select></div>@else<input type="hidden" id="ecColor" value="">@endif
+    @if($hasColors)
+     <fieldset class="ec-field ec-color-field">
+      <legend>Color</legend>
+      <div class="ec-color-options">
+       @foreach($options['colors'] as $color)
+        @php
+         $colorLabel = data_get($color,'color_name') ?: data_get($color,'name') ?: data_get($color,'pantone_code') ?: data_get($color,'hex') ?: 'Color';
+         $colorHex = data_get($color,'hex') ?: data_get($color,'hex_code') ?: data_get($color,'color_hex');
+         $colorHex = is_string($colorHex) && preg_match('/^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i', $colorHex) ? '#'.ltrim($colorHex,'#') : null;
+        @endphp
+        <label class="ec-color-option">
+         <input type="radio" name="color_id" value="{{ data_get($color,'id') }}" required>
+         @if($colorHex)<span class="ec-color-swatch" style="--swatch: {{ $colorHex }}" aria-hidden="true"></span>@endif
+         <span>{{ $colorLabel }}</span>
+        </label>
+       @endforeach
+      </div>
+     </fieldset>
+    @endif
    </div>
    <div class="ec-fieldset">
     <div class="ec-field"><label for="ecQuantity">Quantity</label><input class="ec-input" id="ecQuantity" name="quantity" type="number" min="1" max="1" value="1" required></div>
-    <div class="ec-field"><label>Stock availability</label><p class="ec-stock-label" id="ecStock">Select a size to check stock.</p></div>
+    <div class="ec-field"><label>Stock availability</label><p class="ec-stock-label" id="ecStock" aria-live="polite">Select a size to check stock.</p></div>
    </div>
    <button class="ec-inquire-btn ec-add-to-cart" type="submit" id="ecAddButton" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.6 13.2a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg><span>Add to Cart</span></button>
   </form>
@@ -66,18 +84,18 @@
  const image=document.getElementById('ecMainImage');
  document.querySelectorAll('[data-gallery-src]').forEach(function(btn){btn.addEventListener('click',function(){if(image)image.src=btn.dataset.gallerySrc;document.querySelectorAll('.ec-thumb-button').forEach(function(el){el.classList.toggle('selected',el.dataset.gallerySrc===btn.dataset.gallerySrc)})})});
  const combinations=@json($options['combinations'] ?? []);
- const size=document.getElementById('ecSize'),color=document.getElementById('ecColor'),qty=document.getElementById('ecQuantity'),button=document.getElementById('ecAddButton'),message=document.getElementById('ecStock');
+ const size=document.getElementById('ecSize'),colors=document.querySelectorAll('#ecProductForm input[name="color_id"]'),qty=document.getElementById('ecQuantity'),button=document.getElementById('ecAddButton'),message=document.getElementById('ecStock');
  const hasColors=@json($hasColors);
  function sync(){
-  const selectedSize=Number(size.value||0),selectedColor=Number(color.value||0);
+  const selectedSize=Number(size.value||0),selectedColor=Number(document.querySelector('#ecProductForm input[name="color_id"]:checked')?.value||0);
   const match=combinations.find(function(row){return Number(row.size_id)===selectedSize&&(!hasColors||Number(row.color_id||0)===selectedColor)});
   const stock=match?Number(match.stock_qty||0):0;
   qty.max=Math.max(1,stock);if(Number(qty.value)>stock&&stock>0)qty.value=stock;
   const valid=selectedSize>0&&(!hasColors||selectedColor>0)&&stock>0;
   button.disabled=!valid;
-  message.textContent=stock>0?stock+' available':(selectedSize?'Out of stock or no matching option':'Select a size to check stock.');
+  message.textContent=!selectedSize?'Select a size to check stock.':(hasColors&&!selectedColor?'Select a color to check stock.':(stock>0?stock+' available':'Out of stock or no matching option'));
  }
- size.addEventListener('change',sync);color.addEventListener('change',sync);qty.addEventListener('change',sync);sync();
+ size.addEventListener('change',sync);colors.forEach(function(color){color.addEventListener('change',sync);});qty.addEventListener('change',sync);sync();
 })();
 </script>
 @endsection

@@ -5,15 +5,13 @@
 #pdt-coming-soon .pdt-label{font:700 12px 'Space Mono',monospace;letter-spacing:.14em;color:#ff4268;text-transform:uppercase;margin:0 0 15px}
 #pdt-coming-soon h2{font:900 clamp(30px,7vw,48px)/1 'Archivo',sans-serif;text-transform:uppercase;margin:0 0 16px;letter-spacing:-.035em}
 #pdt-coming-soon h2 em{font-style:normal;color:#ff4268}
-#pdt-coming-soon .pdt-copy{color:#c3c9cf;font-size:16px;line-height:1.5;margin:0 0 26px}
 #pdt-coming-soon .pdt-dismiss{font:800 14px 'Archivo',sans-serif;text-transform:uppercase;background:#e70033;color:white;border:0;border-radius:8px;padding:14px 24px;cursor:pointer}
 #pdt-coming-soon button:focus-visible{outline:2px solid white;outline-offset:4px}
 </style>
-<dialog id="pdt-coming-soon" aria-labelledby="pdt-title" aria-describedby="pdt-description">
+<dialog id="pdt-coming-soon" aria-labelledby="pdt-title">
     <button type="button" class="pdt-x" aria-label="Close" data-pdt-close>×</button>
     <p class="pdt-label">Encore Custom · Design your kit</p>
     <h2 id="pdt-title">Coming <em>soon.</em></h2>
-    <p class="pdt-copy" id="pdt-description">Our Product Design Tool is not available yet. Thank you for your patience.</p>
     <button type="button" class="pdt-dismiss" data-pdt-close autofocus>Close</button>
 </dialog>
 <script>

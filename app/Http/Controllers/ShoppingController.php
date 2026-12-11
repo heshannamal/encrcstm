@@ -16,7 +16,7 @@ final class ShoppingController extends Controller
     public function catalog(Request $request, \App\Services\EncoreCatalogService $catalog)
     {
         $filters = [
-            'selectedCategory' => $request->integer('selectedCategory', 1),
+            'selectedCategory' => $request->integer('selectedCategory', 2),
             'selectedGender' => (string) $request->query('selectedGender', 'All'),
             'selectedSport' => $request->integer('selectedSport', 18),
             'selectedStyle' => $request->integer('selectedStyle', 0),

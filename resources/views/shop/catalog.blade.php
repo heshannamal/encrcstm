@@ -8,10 +8,10 @@
 
    <div class="ec-field"><label for="catFilter">Category</label><select id="catFilter" class="ec-select" name="selectedCategory">
     <option value="1" @selected((int)$filters['selectedCategory']===1)>Teamwear</option>
-    <option value="3" @selected((int)$filters['selectedCategory']===3)>Lifestyle</option>
+    <option value="2" @selected((int)$filters['selectedCategory']===2)>Lifestyle</option>
     <option value="5" @selected((int)$filters['selectedCategory']===5)>All Apparel</option>
     @foreach($categories as $cat)@php $catId=data_get($cat,'id'); @endphp
-     @if(is_numeric($catId) && !in_array((int)$catId,[1,3,5],true))<option value="{{ $catId }}" @selected((int)$filters['selectedCategory']===(int)$catId)>{{ data_get($cat,'category_name',data_get($cat,'name','Other')) }}</option>@endif
+     @if(is_numeric($catId) && !in_array((int)$catId,[1,2,5],true))<option value="{{ $catId }}" @selected((int)$filters['selectedCategory']===(int)$catId)>{{ data_get($cat,'category_name',data_get($cat,'name','Other')) }}</option>@endif
     @endforeach
    </select></div>
    <div class="ec-field"><label for="genderFilter">Gender</label><select id="genderFilter" class="ec-select" name="selectedGender">@foreach(['All','Men','Women','Youth','Uni'] as $g)<option value="{{ $g }}" @selected($filters['selectedGender']===$g)>{{ $g }}</option>@endforeach</select></div>

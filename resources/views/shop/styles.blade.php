@@ -923,12 +923,12 @@ body.ec-shop-busy{cursor:progress}
 .ec-shell .ec-store-reference .ec-filter-search-btn{width:42px;min-width:42px;background:#34434d;border:0;color:#fff;display:grid;place-items:center;cursor:pointer;transition:background .2s}
 .ec-shell .ec-store-reference .ec-filter-search-btn:hover{background:#e70033}
 .ec-shell .ec-catalog-section{margin:10px 0 19px}
-.ec-shell .ec-category-toggle{background:#eceef0;border:0;border-radius:4px;padding:12px 14px;margin:0 0 13px;display:flex;align-items:center;justify-content:space-between;color:#34434d;font-size:21px;cursor:pointer;transition:background-color .2s}
-.ec-shell .ec-category-toggle:hover{background:#e3e6e9}
-.ec-shell .ec-category-chevron{display:grid;place-items:center;width:32px;height:32px;border-radius:7px;background:#dfe3e6;color:#34434d;transition:transform .25s,background-color .25s}
-.ec-shell .ec-category-toggle:hover .ec-category-chevron{background:#d4d9de}
+.ec-shell .ec-category-toggle{background:#f8f8f8;border:0;border-radius:3px;padding:7px 9px;margin:0 0 13px;display:flex;align-items:center;justify-content:space-between;color:#454545;font-size:19px;font-weight:400;line-height:1.35;cursor:pointer;transition:background-color .2s}
+.ec-shell .ec-category-toggle:hover{background:#f0f0f0}
+.ec-shell .ec-category-chevron{display:grid;place-items:center;width:26px;height:26px;background:transparent;color:#454545;transition:transform .2s;flex:none}
+
 .ec-shell .ec-category-toggle[aria-expanded=false] .ec-category-chevron{transform:rotate(-90deg)}
-.ec-shell .ec-category-chevron svg{width:18px;height:18px}
+.ec-shell .ec-category-chevron svg{width:19px;height:19px}
 .ec-shell .ec-category-toggle[aria-expanded=false] + .ec-product-grid{display:none}
 .ec-shell .ec-category-toggle[aria-expanded=false] ~ .ec-show-more-wrap{display:none}
 @media(max-width:1140px){.ec-shell .ec-store-reference .ec-catalog-filterbar{grid-template-columns:1fr}.ec-shell .ec-store-reference .ec-store-breadcrumb{padding:0 0 10px}.ec-shell .ec-store-reference .ec-store-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -1190,3 +1190,13 @@ body.ec-shop-busy{cursor:progress}
  .ec-settings-actions{flex-direction:column;align-items:stretch}
  .ec-settings-actions .ec-proceed,.ec-settings-cancel{width:100%;max-width:none}
 }
+
+/* Product color selection: native radios retain keyboard and form behavior. */
+.ec-detail-buy .ec-color-field{min-width:0;border:0;padding:0;margin:0 0 18px}
+.ec-color-field legend{padding:0;margin-bottom:6px;font-size:12px;color:#52616e;font-weight:700}
+.ec-color-options{display:flex;flex-wrap:wrap;gap:8px}
+.ec-color-options .ec-color-option{display:inline-flex;align-items:center;gap:7px;border:1px solid #d7dde1;border-radius:5px;padding:8px 10px;margin:0;color:#34434d;font-size:13px;font-weight:500;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+.ec-color-option input{margin:0;flex:none;accent-color:#e70033;width:16px;height:16px}
+.ec-color-option:has(input:checked){border-color:#e70033;background:#fff5f7}
+.ec-color-option:focus-within{outline:2px solid #e70033;outline-offset:2px}
+.ec-shell .ec-category-toggle:focus-visible{outline:2px solid #e70033;outline-offset:2px}
